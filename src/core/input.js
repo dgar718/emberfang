@@ -5,6 +5,8 @@ const MAP = {
   Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', Digit1: 'dash', Digit2: 'fire', KeyF: 'shield', Digit3: 'shield', KeyQ: 'vortex', KeyE: 'vortex', Digit4: 'vortex',
   Tab: 'lock', KeyR: 'restart', Enter: 'confirm', Escape: 'escape', KeyP: 'pause', KeyM: 'mute', Minus: 'slower', NumpadSubtract: 'slower', Equal: 'faster', NumpadAdd: 'faster',
 };
+// - + and M sit somewhere else on many keyboards, so these three also count by the sign they print.
+const SIGN = { '-': 'slower', '+': 'faster', m: 'mute', M: 'mute' }, action = (e) => MAP[e.code] || SIGN[e.key];
 const BUTTON = { 0: 'fire', 1: 'lock', 2: 'shield' }, ABILITIES = ['dash', 'fire', 'shield', 'vortex'];
 
 /** Browsers sometimes report one huge jump against the direction the mouse is moving in. Only that is dropped: real flicks are just as large. */
@@ -13,8 +15,8 @@ const steady = (m, prev) => (Math.abs(m) > 200 && m * prev < 0 && Math.abs(m) > 
 export class Input {
   constructor(el) {
     this.el = el; this.held = new Set(); this.pressed = new Map(); this.now = 0; this.dx = 0; this.dy = 0; this.locked = false; this.enabled = false; this.lastLook = -10; this.last = { t: -1e3, x: 0, y: 0 }; this.sources = new Map(); this.onLockChange = null; this.refusal = ''; this.plain = false; this.had = false;
-    addEventListener('keydown', (e) => { const a = MAP[e.code]; if (!a) return; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) this._hold(a, e.code); else this._down(a, e.code); });
-    addEventListener('keyup', (e) => { const a = MAP[e.code]; if (a) this._up(a, e.code); });
+    addEventListener('keydown', (e) => { const a = action(e); if (!a) return; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) this._hold(a, e.code); else this._down(a, e.code); });
+    addEventListener('keyup', (e) => { const a = action(e); if (a) this._up(a, e.code); });
     addEventListener('mousedown', (e) => { const a = BUTTON[e.button]; if (a) { e.preventDefault(); this._down(a, 'm' + e.button); } });
     addEventListener('mouseup', (e) => { const a = BUTTON[e.button]; if (a) this._up(a, 'm' + e.button); });
     addEventListener('contextmenu', (e) => e.preventDefault());

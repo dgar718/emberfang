@@ -9,8 +9,10 @@ import { makeParts } from './parts.js';
 import { SolidMap } from './core/solid.js';
 
 const canvas = document.getElementById('view'), hud = new Hud(), api = (window.__game = { ready: false, auto: true, errors: [] });
-const fail = (e, final) => { api.errors.push(String(e?.stack || e)); hud.error(String(e?.message || e), final); };
-addEventListener('error', (e) => fail(e.error || e.message)); addEventListener('unhandledrejection', (e) => fail(e.reason));
+const fail = (e, final, advice) => { api.errors.push(String(e?.stack || e)); hud.error(String(e?.message || e), final, advice); };
+// Errors of browser extensions arrive here too. All are noted, but only the game's own ones are shown.
+const here = new URL('.', import.meta.url).href, stray = (e, where) => { if (String(where).includes(here)) fail(e); else api.errors.push(String(e?.stack || e)); };
+addEventListener('error', (e) => stray(e.error || e.message, e.error?.stack || e.filename)); addEventListener('unhandledrejection', (e) => stray(e.reason, e.reason?.stack));
 
 async function boot() {
   hud.progress(0.03, 'Waking the ruins'); document.getElementById('boot')?.remove();
@@ -72,4 +74,9 @@ async function rehearse(ctx, view, game, paint) {
   p.hurt(1, 'slam', b.pos); b.hp = 0.1; b.damage(1, 'bolt'); await run(18); game.phase = 'menu'; view.taught = {}; view.seen = {}; game.reset();
 }
 
-boot().catch((e) => { console.error(e); fail(e, true); });
+boot().catch((e) => {
+  console.error(e); const why = String(e?.message || e);
+  if (/did not arrive|import/i.test(why) && performance.getEntriesByType('navigation')[0]?.type === 'navigate') location.reload(); // a lost file gets a second try
+  else if (/WebGL context/i.test(why)) fail('This browser cannot show the 3D graphics of the game (WebGL 2).', true, 'Please turn on graphics acceleration in the browser settings, or try another browser.');
+  else fail(e, true);
+});

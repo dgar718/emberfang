@@ -61,7 +61,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #05080a; fon
 #dbg { position: fixed; left: 8px; top: 8px; font: 12px/1.45 monospace; color: #bff; background: rgba(0,0,0,.55); padding: 6px 9px; white-space: pre; pointer-events: none; display: none; }
 @media (prefers-reduced-motion: reduce) { .card .go, #pbar.low .fill { animation: none; } }
 /* phones and tablets without a mouse: the game cannot be played there */
-#touch { display: none; position: fixed; z-index: 2; left: 0; right: 0; top: 14vh; margin: 0; padding: 0 24px; text-align: center; font-size: 18px; line-height: 1.5; pointer-events: none; }
+#touch { display: none; position: fixed; z-index: 2; left: 0; right: 0; top: 14vh; margin: 0; padding: 0 24px; text-align: center; font-size: 18px; line-height: 1.5; pointer-events: none; background: rgba(3,7,9,.72); }
 @media (pointer: coarse) and (not (any-pointer: fine)) { #touch { display: block; } }
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
@@ -71,9 +71,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #05080a; fon
 <div id="boot"><div class="card"><h1>EMBERFANG</h1><div class="rule"></div><p>Downloading the game</p><div class="bar"><i></i></div></div></div>
 <p id="touch">Emberfang needs a keyboard and a mouse. Please open it on a computer.</p>
 <script>
-// Until main.js takes over: say so when a file does not arrive, when the files do not fit together, or when the download takes long.
+// Until main.js takes over: what the visitor reads when a file does not arrive, when the files do not fit together, or when the download takes long.
+// A lost file gets a second try first. Errors of browser extensions arrive here as well and are ignored.
 { const line = document.querySelector('#boot p'), slow = setTimeout(() => { line.textContent = 'This is taking long. You can wait or reload the page.'; }, 30000);
-  addEventListener('error', (e) => { clearTimeout(slow); line.textContent = e.target === window ? 'The game could not start. Please reload the page in a few minutes, or use a current browser.' : 'A part of the game did not arrive. Please reload the page.'; }, true); }
+  const ours = (url) => ['src/', 'vendor/'].some((d) => String(url).indexOf(new URL(d, location.href).href) === 0), first = () => (performance.getEntriesByType('navigation')[0] || {}).type === 'navigate';
+  addEventListener('error', (e) => {
+    const lost = e.target !== window; if (!line.isConnected || !ours(lost ? e.target.src : e.filename) && !/module/i.test(e.message)) return; clearTimeout(slow);
+    if (lost && first()) location.reload(); else line.textContent = lost ? 'A part of the game did not arrive. Please reload the page.' : 'The game could not start. Please reload the page in a few minutes, or use a current browser.';
+  }, true); }
 </script>
 <canvas id="view" tabindex="0"></canvas>
 <script type="module" src="./src/main.js"></script>
