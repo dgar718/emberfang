@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfang</title>
+<link rel="icon" href="data:,">
+<style>
+/* HUD layout is authored at 1280x720 (the reference size). --u is one reference pixel. */
+:root { --u: min(calc(100vw / 1280), calc(100vh / 720)); color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #05080a; font-family: 'Adwaita Sans', 'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif; color: #e9efe9; user-select: none; }
+#view { display: block; width: 100vw; height: 100vh; outline: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; contain: strict; }
+#hud.live { opacity: 1; }
+#hud svg { position: absolute; overflow: visible; } #hud canvas { position: absolute; }
+
+/* player bar */
+#pbar { left: calc(12 * var(--u)); top: calc(100vh - 60 * var(--u)); width: calc(224 * var(--u)); height: calc(19 * var(--u)); }
+#pbar.hit { animation: barhit .3s; } @keyframes barhit { 0% { filter: brightness(1.7); } 100% { filter: none; } }
+#pbar.low .fill { animation: low 0.9s infinite alternate; } @keyframes low { to { filter: brightness(1.7) saturate(.6); } }
+
+/* the beast's bar floats over its back */
+#bbar { left: 0; top: 0; width: calc(160 * var(--u)); height: calc(11 * var(--u)); will-change: transform; transition: opacity .2s; }
+
+/* abilities: pictures on top of each other (ground, idle, active, flash), painted once, so animating them only changes opacity and scale */
+.ab { position: absolute; left: 50%; top: calc(100vh - 58 * var(--u)); width: 0; height: 0; z-index: 1; }
+.ab .grow { position: absolute; width: 0; height: 0; transform: scale(.6173); will-change: transform; }
+.ab .grow svg, .ab .grow canvas { left: calc(-97.2 * var(--u)); top: calc(-97.2 * var(--u)); width: calc(194.4 * var(--u)); height: calc(194.4 * var(--u)); }
+.ab .on, .ab .hot { opacity: 0; } .ab .on, .ab .hot, .ab .back { will-change: opacity; }
+.ab .glint { opacity: 0; } .ab.ready .glint { animation: glint .5s; } @keyframes glint { 0% { opacity: .6; } 100% { opacity: 0; } }
+.ab.deny { animation: deny .3s; }
+@keyframes deny { 12% { transform: translateX(calc(-7 * var(--u))); opacity: .4; } 37% { transform: translateX(calc(6 * var(--u))); opacity: .4; } 62% { transform: translateX(calc(-4 * var(--u))); opacity: .7; } 84% { transform: translateX(calc(2 * var(--u))); } }
+.ab .mk { left: calc(-10 * var(--u)); top: calc(-10 * var(--u)); width: calc(20 * var(--u)); height: calc(20 * var(--u)); will-change: transform; }
+.mk circle { fill: rgba(8,12,14,.5); stroke: rgba(255,255,255,.62); stroke-width: .9; } .mk g { fill: #f6f8f4; stroke: #f6f8f4; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
+.mk text { font: 700 9.6px 'Adwaita Sans', 'Segoe UI', 'Inter', Arial, sans-serif; text-anchor: middle; stroke: none; }
+
+/* reticle: four thin bars around an open centre */
+#ret { left: 50%; top: 50%; width: calc(48 * var(--u)); height: calc(48 * var(--u)); margin: calc(-24 * var(--u)) 0 0 calc(-24 * var(--u)); opacity: .8; }
+#ret path { stroke: #e2dade; stroke-width: 1.7; fill: none; transition: stroke .15s; } #ret .sh path { stroke: rgba(40,40,36,.42); stroke-width: 3.6; }
+#ret.hot g:not(.sh) path { stroke: #ffb95c; } #ret .lk { opacity: 0; transform: scale(1.6); transition: opacity .15s, transform .18s; } #ret.lock .lk { opacity: .95; transform: none; } #ret .mark { opacity: 0; } #ret.hit .mark { animation: mark .22s; } @keyframes mark { 0% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1); } }
+#ret .mark path { stroke: #9ff3ff; stroke-width: 2.2; } #ret.core .mark path { stroke: #ffc65c; stroke-width: 3; }
+#hint { position: absolute; left: 50%; bottom: calc(136 * var(--u)); transform: translateX(-50%); font-size: calc(13 * var(--u)); font-weight: 600; letter-spacing: .05em; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.7); opacity: 0; transition: opacity .3s; text-align: center; }
+#hint.show { opacity: 1; }
+
+/* screens */
+#screen { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; opacity: 0; pointer-events: none; transition: opacity .45s; background: radial-gradient(ellipse 46% 58% at center, rgba(3,7,9,.62), rgba(3,7,9,.34) 70%, transparent), radial-gradient(ellipse at center, rgba(3,7,9,.2), rgba(3,7,9,.78)); }
+#screen.show { opacity: 1; pointer-events: auto; cursor: pointer; }
+#screen.load { background: #05080a; cursor: progress; }
+#boot { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #05080a; }
+.card { max-width: min(92vw, calc(720 * var(--u))); }
+.card h1 { margin: 0; font-weight: 300; font-size: calc(58 * var(--u)); letter-spacing: .3em; text-indent: .3em; text-shadow: 0 2px 30px rgba(0,0,0,.8); }
+.card.win h1 { color: #ffd9a0; } .card.lose h1 { color: #ff8f7a; }
+.card .rule { height: calc(12 * var(--u)); margin: calc(10 * var(--u)) auto calc(16 * var(--u)); width: calc(320 * var(--u)); position: relative; } .card .rule::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, currentColor 40%, currentColor 60%, transparent); opacity: .6; } .card .rule::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: #1fe0d6; transform: translate(-50%, -50%) rotate(45deg); }
+.card p { margin: calc(8 * var(--u)) 0; font-size: calc(15 * var(--u)); line-height: 1.5; color: #cfd8d2; }
+.card .go { margin-top: calc(22 * var(--u)); font-size: calc(16 * var(--u)); font-weight: 600; letter-spacing: .12em; color: #fff; animation: breathe 1.6s infinite alternate ease-in-out; } @keyframes breathe { from { opacity: .55; } to { opacity: 1; } }
+.keys { display: grid; grid-template-columns: repeat(2, auto); gap: calc(8 * var(--u)) calc(34 * var(--u)); justify-content: center; margin: calc(18 * var(--u)) auto 0; font-size: calc(14 * var(--u)); text-align: left; } .keys div { display: flex; align-items: center; gap: calc(10 * var(--u)); }
+.keys b { display: inline-block; min-width: calc(112 * var(--u)); text-align: center; padding: calc(3 * var(--u)) calc(8 * var(--u)); border: 1px solid rgba(255,255,255,.35); border-radius: calc(5 * var(--u)); background: rgba(0,0,0,.45); font-weight: 600; font-size: calc(12.5 * var(--u)); }
+.bar { width: calc(320 * var(--u)); height: calc(4 * var(--u)); margin: calc(20 * var(--u)) auto; background: rgba(255,255,255,.12); overflow: hidden; } .bar i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(0); background: #1fe0d6; transition: transform .25s; }
+.err { color: #ff9c86; white-space: pre-wrap; text-align: left; font: 13px/1.5 monospace; max-height: 50vh; overflow: auto; }
+#dbg { position: fixed; left: 8px; top: 8px; font: 12px/1.45 monospace; color: #bff; background: rgba(0,0,0,.55); padding: 6px 9px; white-space: pre; pointer-events: none; display: none; }
+@media (prefers-reduced-motion: reduce) { .card .go, #pbar.low .fill { animation: none; } }
+/* phones and tablets without a mouse: the game cannot be played there */
+#touch { display: none; position: fixed; z-index: 2; left: 0; right: 0; top: 14vh; margin: 0; padding: 0 24px; text-align: center; font-size: 18px; line-height: 1.5; pointer-events: none; }
+@media (pointer: coarse) and (not (any-pointer: fine)) { #touch { display: block; } }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<!-- Shown while the files download. main.js takes it away and goes on with its own loading screen. -->
+<div id="boot"><div class="card"><h1>EMBERFANG</h1><div class="rule"></div><p>Downloading the game</p><div class="bar"><i></i></div></div></div>
+<p id="touch">Emberfang needs a keyboard and a mouse. Please open it on a computer.</p>
+<script>
+// Until main.js takes over: say so when a file does not arrive, when the files do not fit together, or when the download takes long.
+{ const line = document.querySelector('#boot p'), slow = setTimeout(() => { line.textContent = 'This is taking long. You can wait or reload the page.'; }, 30000);
+  addEventListener('error', (e) => { clearTimeout(slow); line.textContent = e.target === window ? 'The game could not start. Please reload the page in a few minutes, or use a current browser.' : 'A part of the game did not arrive. Please reload the page.'; }, true); }
+</script>
+<canvas id="view" tabindex="0"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
